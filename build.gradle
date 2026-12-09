@@ -1,0 +1,29 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.7'
+}
+group = 'dev.menucamera'
+version = '0.4.0'
+base { archivesName = 'MenuCamera-fabric-1.20.1' }
+repositories { mavenCentral() }
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    minecraft 'com.mojang:minecraft:1.20.1'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.20.1'
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+
+
+tasks.named('processResources') {
+    inputs.property('version', project.version)
+    filesMatching('fabric.mod.json') { expand(version: project.version) }
+    doFirst {
+        def resources = file('src/main/resources/assets/menu_camera')
+        def required = ['scene/normal_cave.schem', 'scene/cave_entities.geo.json',
+                        'scene/cave_entities.animation.json', 'textures/scene/entities.png']
+        required += (0..8).collect { "textures/title/frames_${it}.png" }
+        if (required.any { !new File(resources, it).isFile() }) {
+            throw new GradleException('Import the 51.1 scene and title assets with tools/import_scene.py first.')
+        }
+    }
+}

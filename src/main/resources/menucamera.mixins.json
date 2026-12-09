@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "dev.menucamera.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "LiquidBlockRendererMixin",
+    "ListMixin",
+    "LoadingOverlayMixin",
+    "MinecraftMixin",
+    "PanoramaMixin",
+    "ScreenMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
