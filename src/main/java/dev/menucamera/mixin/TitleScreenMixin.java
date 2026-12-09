@@ -1,8 +1,10 @@
 package dev.menucamera.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.menucamera.AnimatedTitle;
 import dev.menucamera.MenuBackground;
-import net.minecraft.Util;
+import dev.menucamera.MenuEntrance;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.LogoRenderer;
@@ -10,27 +12,52 @@ import net.minecraft.client.gui.components.SplashRenderer;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(TitleScreen.class)
 abstract class TitleScreenMixin {
-    @Shadow
-    private long fadeInStart;
-    @Shadow
-    private boolean fading;
-
-    @Inject(method = "render", at = @At("HEAD"))
-    private void timeVanillaFade(GuiGraphics graphics, int x, int y, float delta, CallbackInfo ci) {
-        long elapsed = MenuBackground.openingElapsed();
-        if (fading && elapsed >= 0) {
-            double progress = Math.max(0, Math.min(1, Math.exp(elapsed / 1000.0 - 4) * 10 - .2));
-            // Vanilla uses the second second of its startup timer for widget opacity.
-            fadeInStart = Util.getMillis() - 1000 - Math.round(progress * 1000);
+    @WrapMethod(method = "render")
+    private void animateEntrance(GuiGraphics graphics, int x, int y, float delta, Operation<Void> original) {
+        if (!MenuBackground.active()) {
+            original.call(graphics, x, y, delta);
+            return;
         }
+        var screen = (TitleScreen) (Object) this;
+        var entrance = MenuBackground.titleEntrance();
+        if (entrance == MenuEntrance.IDENTITY) {
+            original.call(graphics, x, y, delta);
+            return;
+        }
+        long elapsed = MenuBackground.openingElapsed();
+        var transform = entrance.matrix(screen.width, screen.height);
+        var mouse = entrance.mouse(x, y, transform);
+        boolean acceptsInput = MenuEntrance.acceptsInput(elapsed);
+        graphics.pose().pushPose();
+        try {
+            graphics.pose().mulPoseMatrix(transform);
+            original.call(graphics, acceptsInput ? (int) mouse.x : -1, acceptsInput ? (int) mouse.y : -1, delta);
+        } finally {
+            graphics.pose().popPose();
+            graphics.setColor(1, 1, 1, 1);
+        }
+    }
+
+    @ModifyVariable(method = "render", at = @At("STORE"), ordinal = 2)
+    private float entranceOpacity(float alpha) {
+        // The stored UI alpha feeds the logo, controls, splash and footer.
+        return MenuBackground.active() && MenuBackground.openingElapsed() >= 0 ? MenuBackground.titleEntrance().alpha() : alpha;
+    }
+
+    @WrapMethod(method = "mouseClicked")
+    private boolean clickEntrance(double x, double y, int button, Operation<Boolean> original) {
+        long elapsed = MenuBackground.openingElapsed();
+        if (!MenuEntrance.acceptsInput(elapsed)) return true;
+        if (elapsed < 0) return original.call(x, y, button);
+        var screen = (TitleScreen) (Object) this;
+        var mouse = MenuBackground.titleEntrance().mouse(x, y, screen.width, screen.height);
+        return original.call((double) mouse.x, (double) mouse.y, button);
     }
 
     @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIFFIIII)V"))
@@ -43,7 +70,7 @@ abstract class TitleScreenMixin {
 
     @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/LogoRenderer;renderLogo(Lnet/minecraft/client/gui/GuiGraphics;IF)V"))
     private void animateLogo(LogoRenderer logo, GuiGraphics graphics, int width, float alpha) {
-        if (!MenuBackground.active() || !AnimatedTitle.draw(graphics, width, MenuBackground.openingElapsed())) {
+        if (!MenuBackground.active() || !AnimatedTitle.draw(graphics, width, MenuBackground.openingElapsed(), alpha)) {
             logo.renderLogo(graphics, width, alpha);
         }
     }

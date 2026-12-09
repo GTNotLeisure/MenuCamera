@@ -282,5 +282,6 @@ gradle-app.setting
 
 # End of https://www.toptal.com/developers/gitignore/api/java,scala,gradle,kotlin,forgegradle,intellij+all,eclipse,emacs
 /.local
+/logs/
 /run/
 /.idea

@@ -32,13 +32,14 @@ public final class AnimatedTitle {
         }
     }
 
-    public static boolean draw(GuiGraphics graphics, int width, long elapsed) {
+    public static boolean draw(GuiGraphics graphics, int width, long elapsed, float alpha) {
         if (sheets[8] == null) return false;
+        if (alpha <= 0) return true;
         int frame = elapsed < 0 ? LAST_FRAME : (int) Math.min(LAST_FRAME, Math.max(0, (elapsed - 1000) / 40));
         int row = frame % 8;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        graphics.setColor(1, 1, 1, 1);
+        graphics.setColor(1, 1, 1, alpha);
         graphics.pose().pushPose();
         graphics.pose().translate((width - CANVAS_WIDTH) / 2, LOGO_BOTTOM - CANVAS_HEIGHT, 0);
         graphics.pose().scale(CANVAS_WIDTH / FRAME_WIDTH, CANVAS_HEIGHT / FRAME_HEIGHT, 1);
@@ -53,6 +54,7 @@ public final class AnimatedTitle {
             graphics.blit(EDITION, -64, -7, 0, 0, 128, 14, 128, 16);
             graphics.pose().popPose();
         }
+        graphics.setColor(1, 1, 1, 1);
         return true;
     }
 

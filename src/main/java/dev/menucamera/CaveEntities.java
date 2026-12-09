@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -90,6 +91,14 @@ final class CaveEntities implements AutoCloseable {
                 bone.bake(source, textureWidth, textureHeight);
             }
             for (var bone : entities.bones) bone.upload();
+            // Merged geometry follows its draw group's transform. Only meshes and their ancestors animate.
+            var required = new HashSet<Bone>();
+            for (var bone : entities.bones) {
+                if (bone.mesh == null) continue;
+                Bone ancestor = bone;
+                while (ancestor != null && required.add(ancestor)) ancestor = ancestor.parent;
+            }
+            entities.bones.removeIf(bone -> !required.contains(bone));
             try (var input = CaveEntities.class.getResourceAsStream("/assets/menu_camera/textures/scene/entities.png")) {
                 if (input == null) throw new IOException("Missing cave entity texture");
                 var image = new DynamicTexture(NativeImage.read(input));
@@ -237,7 +246,9 @@ final class CaveEntities implements AutoCloseable {
         }
     }
 
-    /** The source uses constant values, linear keys and uniform Catmull-Rom keys. */
+    /**
+     * The source uses constant values, linear keys and uniform Catmull-Rom keys.
+     */
     static final class Channel {
         private final Key[] keys;
 
@@ -300,7 +311,9 @@ final class CaveEntities implements AutoCloseable {
     private record Key(double time, Vector3f value, boolean cubic) {
     }
 
-    /** Retains vanilla's box UVs while baking directional shade into the static mesh. */
+    /**
+     * Retains vanilla's box UVs while baking directional shade into the static mesh.
+     */
     private static final class MeshConsumer implements VertexConsumer {
         private final BufferBuilder builder;
         private double x, y, z;
