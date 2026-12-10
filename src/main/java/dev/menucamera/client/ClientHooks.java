@@ -41,6 +41,7 @@ import dev.menucamera.config.MenuConfig;
 
 public class ClientHooks {
 
+    private static final AngelicaVideoScreens VIDEO_SCREENS = new AngelicaVideoScreens();
     private static boolean initialized;
     private static boolean terrainVisible;
     private static View previous = View.TITLE;
@@ -70,7 +71,7 @@ public class ClientHooks {
             || screen instanceof GuiCreateFlatWorld
             || screen instanceof GuiFlatPresets) return View.WORLDS;
         if (screen instanceof GuiModList) return View.MOD_LIST;
-        if (screen instanceof VideoOptionsScreen) return View.VIDEO;
+        if (screen instanceof VideoOptionsScreen || VIDEO_SCREENS.get(screen.getClass())) return View.VIDEO;
         if (screen instanceof GuiDisconnected) return View.DISCONNECTED;
         if (screen instanceof GuiScreenServerList) return View.DIRECT_CONNECT;
         if (screen instanceof GuiMultiplayer || screen instanceof GuiScreenAddServer) return View.SERVERS;
