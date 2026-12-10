@@ -1,9 +1,9 @@
 package dev.menucamera;
 
-import javax.imageio.ImageIO;
-
 import org.junit.Assert;
 import org.junit.Test;
+
+import javax.imageio.ImageIO;
 
 public class TravelBackgroundTest {
     @Test

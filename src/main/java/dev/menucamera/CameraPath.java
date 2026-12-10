@@ -1,7 +1,7 @@
 package dev.menucamera;
 
-import dev.menucamera.api.CameraTransition;
 import com.mojang.logging.LogUtils;
+import dev.menucamera.api.CameraTransition;
 
 import java.util.Objects;
 
