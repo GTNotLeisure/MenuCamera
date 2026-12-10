@@ -42,9 +42,11 @@ public final class MenuBackground {
     static final float FOV = 50;
     private static final ResourceLocation STONE = new ResourceLocation("minecraft", "block/stone");
     private static final ResourceLocation WAITING = new ResourceLocation("menu_camera", "textures/scene/waiting.png");
+    private static final FrameClock CLOCK = new FrameClock();
     private static CameraPath path = new CameraPath();
     private static VertexBuffer geometry;
     private static CaveEntities entities;
+    private static MenuLava lava;
     private static Object atlasGeneration;
     private static BootCard bootCard;
     private static CompletableFuture<?> initialReload;
@@ -126,7 +128,8 @@ public final class MenuBackground {
         prepare(mc);
         if (geometry == null) return;
         previous = target;
-        long now = System.nanoTime();
+        boolean travelling = target == CameraPath.View.TRAVEL.transition();
+        long now = CLOCK.advance(System.nanoTime(), travelling || bootCard != null);
         if (sceneStarted == 0) sceneStarted = now;
         var camera = path.render(target, now);
         if (bootCard != null && target == CameraPath.View.TITLE.transition()) {
@@ -142,8 +145,8 @@ public final class MenuBackground {
             windowHeight = main.height;
             projection.setPerspective(rad(FOV), (float) windowWidth / windowHeight, .05f, 256f);
         }
-        boolean travelling = target == CameraPath.View.TRAVEL.transition();
         if (travelling) {
+            RenderSystem.disableDepthTest();
             // Anchor the waiting image behind the cave exit, filling any window aspect ratio.
             int width = Math.max(screen.width, (int) Math.ceil(screen.height * 16.0 / 9));
             int height = Math.max(screen.height, (int) Math.ceil(screen.width * 9.0 / 16));
@@ -152,6 +155,7 @@ public final class MenuBackground {
                     width, height, 0, 0, 1920, 1080, 1920, 1080);
             graphics.flush();
         }
+        if (mc.level == null && lava != null) lava.tick(now);
         renderCave(camera, (now - sceneStarted) / 1_000_000L, travelling);
         ready = true;
         lastPose = camera;
@@ -171,7 +175,7 @@ public final class MenuBackground {
         }
         bootCard = new BootCard(main.width, main.height, viewOf(CameraPath.ENTRANCE, view));
         openingPlayed = true;
-        openingStarted = System.nanoTime();
+        openingStarted = CLOCK.advance(System.nanoTime(), false);
         sceneStarted = openingStarted;
         path = new CameraPath();
         path.sample(CameraPath.View.TITLE, openingStarted);
@@ -179,7 +183,7 @@ public final class MenuBackground {
     }
 
     public static long openingElapsed() {
-        return bootCard == null ? -1 : (System.nanoTime() - openingStarted) / 1_000_000L;
+        return bootCard == null ? -1 : (CLOCK.time() - openingStarted) / 1_000_000L;
     }
 
     public static MenuEntrance titleEntrance() {
@@ -187,7 +191,7 @@ public final class MenuBackground {
     }
 
     public static boolean drawOpening(TitleScreen title, GuiGraphics graphics, int x, int y, float delta) {
-        if (System.nanoTime() - openingStarted >= CameraPath.OPENING_MILLIS * 1_000_000L
+        if (CLOCK.time() - openingStarted >= CameraPath.OPENING_MILLIS * 1_000_000L
                 && Minecraft.getInstance().getOverlay() == null) return false;
         begin(title, graphics);
         boolean drawn = ready;
@@ -209,6 +213,8 @@ public final class MenuBackground {
         if (atlasGeneration != sprite) {
             if (geometry != null) geometry.close();
             if (entities != null) entities.close();
+            if (lava != null) lava.close();
+            lava = null;
             atlasGeneration = sprite;
             geometry = null;
             entities = null;
@@ -216,6 +222,7 @@ public final class MenuBackground {
                 var blocks = CaveBlockView.load();
                 geometry = CaveMesh.load(mc, blocks);
                 entities = CaveEntities.load(mc, blocks);
+                lava = new MenuLava(mc);
             } catch (Exception failure) {
                 LogUtils.getLogger().error("Menu Camera could not load cave", failure);
             }
