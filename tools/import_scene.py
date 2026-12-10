@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 archive = Path(sys.argv[1])
@@ -31,7 +31,16 @@ with ZipFile(archive) as resources:
         data = resources.read(prefix + name)
         if target.suffix == '.json':
             data = json.dumps(json.loads(data), indent=2, ensure_ascii=False).encode('utf-8')
-        target.write_bytes(data)
+        if name == 'textures/splash/cave/entities.png':
+            # The bat atlas only supplies the front wing membranes.
+            with Image.open(BytesIO(data)) as source:
+                atlas = source.convert('RGBA')
+                for x, y, width, height in ((163, 19, 10, 16), (145, 35, 8, 12)):
+                    front = atlas.crop((x, y, x + width, y + height))
+                    atlas.paste(ImageOps.mirror(front), (x + width + 1, y))
+                atlas.save(target)
+        else:
+            target.write_bytes(data)
 
     output = destination / 'textures/title'
     output.mkdir(parents=True, exist_ok=True)
