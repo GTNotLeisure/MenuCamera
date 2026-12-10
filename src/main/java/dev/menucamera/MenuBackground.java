@@ -1,198 +1,107 @@
 package dev.menucamera;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.logging.LogUtils;
+import java.lang.ref.WeakReference;
+import java.util.Optional;
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.ConnectScreen;
-import net.minecraft.client.gui.screens.DirectJoinServerScreen;
-import net.minecraft.client.gui.screens.DisconnectedScreen;
-import net.minecraft.client.gui.screens.EditServerScreen;
-import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
-import net.minecraft.client.gui.screens.LanguageSelectScreen;
-import net.minecraft.client.gui.screens.LevelLoadingScreen;
-import net.minecraft.client.gui.screens.LoadingOverlay;
-import net.minecraft.client.gui.screens.OptionsScreen;
-import net.minecraft.client.gui.screens.OptionsSubScreen;
-import net.minecraft.client.gui.screens.ProgressScreen;
-import net.minecraft.client.gui.screens.ReceivingLevelScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
-import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
-import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.client.gui.screens.worldselection.EditWorldScreen;
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.util.ResourceLocation;
+
 import org.lwjgl.opengl.GL11;
 
-import java.io.IOException;
+import dev.menucamera.api.CameraTransition;
+import dev.menucamera.api.MenuCameraApi;
 
 public final class MenuBackground {
-    static final float FOV = 50;
-    private static final ResourceLocation STONE = new ResourceLocation("minecraft", "block/stone");
-    private static CameraPath path = new CameraPath();
-    private static VertexBuffer geometry;
-    private static CaveEntities entities;
-    private static Object atlasGeneration;
-    private static BootCard bootCard;
-    private static long openingStarted;
-    private static long sceneStarted;
-    private static int windowWidth, windowHeight;
-    private static boolean ready;
-    private static CameraPath.View previous = CameraPath.View.TITLE;
 
-    public static boolean active() {
+    private static final ResourceLocation WAITING = new ResourceLocation("menu_camera", "textures/scene/waiting.png");
+    private static final FrameClock CLOCK = new FrameClock();
+    private static final CameraPath PATH = new CameraPath();
+    private static final Runnable CARD = () -> BootCard.draw(openingElapsed());
+    private static MenuEntrance entrance = MenuEntrance.IDENTITY;
+    private static long sceneStart, openingStart;
+    private static boolean started, opening, ready;
+    private static CameraPath.Pose lastPose;
+    private static WeakReference<GuiScreen> lastScreen = new WeakReference<>(null);
+
+    private MenuBackground() {}
+
+    public static boolean draw(GuiScreen screen, CameraPath.View builtin) {
+        ready = false;
+        if (screen == null) return false;
+        CameraTransition route = builtin == CameraPath.View.TITLE && (!started || opening) ? builtin.transition()
+            : MenuCameraApi.forScreen(screen)
+                .orElse(builtin == null ? null : builtin.transition());
+        if (route == null) {
+            lastPose = null;
+            return false;
+        }
+        return render(screen, screen.width, screen.height, route);
+    }
+
+    public static boolean drawTravel(int scaledWidth, int scaledHeight) {
+        return render(null, scaledWidth, scaledHeight, CameraPath.View.TRAVEL.transition());
+    }
+
+    private static boolean render(GuiScreen screen, int width, int height, CameraTransition route) {
+        ready = false;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (width <= 0 || height <= 0 || mc.displayWidth <= 0 || mc.displayHeight <= 0 || !CaveScene.prepare())
+            return false;
+        if (!started) {
+            AnimatedTitle.prepare();
+            sceneStart = CLOCK.advance(System.nanoTime(), false);
+            started = true;
+            opening = route == CameraPath.View.TITLE.transition();
+            if (opening) openingStart = sceneStart;
+            else BootCard.finish();
+        }
+        long now = CLOCK.advance(System.nanoTime(), opening || route == CameraPath.View.TRAVEL.transition());
+        if (opening && (route != CameraPath.View.TITLE.transition()
+            || now - openingStart >= CameraPath.OPENING_MILLIS * 1000000L)) {
+            opening = false;
+            BootCard.finish();
+        }
+        CameraPath.Pose camera = PATH.render(route, now);
+        entrance = opening ? MenuEntrance.from(PATH.sample(route, now)) : MenuEntrance.IDENTITY;
+        boolean travel = route == CameraPath.View.TRAVEL.transition();
+        if (travel) {
+            int w = Math.max(width, (int) Math.ceil(height * 16.0 / 9));
+            int h = Math.max(height, (int) Math.ceil(width * 9.0 / 16));
+            GL11.glColor4f(1, 1, 1, 1);
+            AnimatedTitle.texturedRect(WAITING, (width - w) / 2f, (height - h) / 2f, w, h, 0, 0, 1, 1);
+        }
+        ready = CaveScene.draw(
+            camera,
+            50,
+            mc.displayWidth,
+            mc.displayHeight,
+            (now - sceneStart) / 1000000L,
+            travel,
+            opening ? CARD : null);
+        lastPose = ready ? camera : null;
+        if (lastScreen.get() != screen) lastScreen = new WeakReference<>(screen);
         return ready;
     }
 
-    public static boolean usesScene(Minecraft mc) {
-        return geometry != null && route(mc.screen, mc) != null
-                && (mc.getOverlay() == null || bootCard != null);
+    public static Optional<CameraPath.Pose> currentPose() {
+        GuiScreen current = Minecraft.getMinecraft().currentScreen;
+        return current == null || lastScreen.get() != current ? Optional.empty() : Optional.ofNullable(lastPose);
     }
 
-    private static CameraPath.View route(Screen screen, Minecraft mc) {
-        if (screen instanceof ReceivingLevelScreen) return CameraPath.View.TRAVEL;
-        if (mc.level != null) return null;
-        if (screen instanceof TitleScreen) return CameraPath.View.TITLE;
-        if (screen instanceof LevelLoadingScreen || screen instanceof ConnectScreen || screen instanceof ProgressScreen)
-            return CameraPath.View.TRAVEL;
-        if (screen instanceof GenericDirtMessageScreen) return CameraPath.View.TRAVEL;
-        if (screen instanceof SelectWorldScreen || screen instanceof EditWorldScreen || screen instanceof CreateWorldScreen)
-            return CameraPath.View.WORLDS;
-        if (screen instanceof DisconnectedScreen) return CameraPath.View.DISCONNECTED;
-        if (screen instanceof DirectJoinServerScreen) return CameraPath.View.DIRECT_CONNECT;
-        if (screen instanceof JoinMultiplayerScreen || screen instanceof SafetyScreen || screen instanceof EditServerScreen)
-            return CameraPath.View.SERVERS;
-        if (screen instanceof OptionsScreen || screen instanceof OptionsSubScreen || screen instanceof LanguageSelectScreen
-                || screen instanceof PackSelectionScreen) return CameraPath.View.OPTIONS;
-        if (screen instanceof ConfirmScreen) return previous;
-        return null;
-    }
-
-    public static void begin(Screen screen, GuiGraphics graphics) {
-        ready = false;
-        var mc = Minecraft.getInstance();
-        if (mc.getOverlay() instanceof LoadingOverlay && bootCard == null) return;
-        var target = route(screen, mc);
-        if (target == null) return;
-        prepare(mc);
-        if (geometry == null) return;
-        previous = target;
-        long now = System.nanoTime();
-        if (sceneStarted == 0) sceneStarted = now;
-        var camera = path.render(target, now);
-        graphics.flush();
-        var main = mc.getMainRenderTarget();
-        if (main.width <= 0 || main.height <= 0) return;
-        if (windowWidth != main.width || windowHeight != main.height) {
-            windowWidth = main.width;
-            windowHeight = main.height;
-        }
-        renderCave(camera, (now - sceneStarted) / 1_000_000L);
-        ready = true;
-    }
-
-    public static boolean startOpening(Minecraft mc, GuiGraphics graphics) {
-        var main = mc.getMainRenderTarget();
-        if (main.width <= 0 || main.height <= 0) return false;
-        graphics.flush();
-        prepare(mc);
-        if (geometry == null) return false;
-        try {
-            AnimatedTitle.prepare(mc);
-        } catch (IOException failure) {
-            LogUtils.getLogger().error("Menu Camera could not load animated title", failure);
-        }
-        bootCard = new BootCard(main.width, main.height, viewOf(CameraPath.ENTRANCE));
-        openingStarted = System.nanoTime();
-        sceneStarted = openingStarted;
-        path = new CameraPath();
-        path.sample(CameraPath.View.TITLE, openingStarted);
-        return true;
-    }
-
-    public static long openingElapsed() {
-        return bootCard == null ? -1 : (System.nanoTime() - openingStarted) / 1_000_000L;
-    }
-
-    public static boolean drawOpening(TitleScreen title, GuiGraphics graphics, int x, int y, float delta) {
-        if (System.nanoTime() - openingStarted >= CameraPath.OPENING_MILLIS * 1_000_000L) return false;
-        begin(title, graphics);
-        boolean drawn = ready;
-        if (drawn && openingElapsed() >= 1000) title.render(graphics, x, y, delta);
-        end();
-        return drawn;
-    }
-
-    public static void finishOpening() {
-        if (bootCard != null) {
-            bootCard.close();
-            bootCard = null;
-        }
-    }
-
-    private static void prepare(Minecraft mc) {
-        var sprite = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(STONE);
-        if (atlasGeneration != sprite) {
-            if (geometry != null) geometry.close();
-            if (entities != null) entities.close();
-            atlasGeneration = sprite;
-            geometry = null;
-            entities = null;
-            try {
-                var blocks = CaveBlockView.load();
-                geometry = CaveMesh.load(mc, blocks);
-                entities = CaveEntities.load(mc, blocks);
-            } catch (Exception failure) {
-                LogUtils.getLogger().error("Menu Camera could not load cave", failure);
-            }
-        }
-    }
-
-    private static void renderCave(CameraPath.Pose camera, long elapsedMillis) {
-        float aspect = (float) windowWidth / windowHeight;
-        var projection = new Matrix4f().perspective(rad(FOV), aspect, .05f, 256f);
-        var view = viewOf(camera);
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.clearColor(.055f, .065f, .085f, 1f);
-        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-        RenderSystem.enableCull();
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_BLOCKS);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        geometry.bind();
-        try {
-            geometry.drawWithShader(view, projection, GameRenderer.getPositionTexColorShader());
-            if (entities != null) entities.draw(view, projection, elapsedMillis);
-            if (bootCard != null) bootCard.draw(view, projection, openingElapsed());
-        } finally {
-            VertexBuffer.unbind();
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
-            RenderSystem.enableCull();
-            RenderSystem.disableDepthTest();
-            RenderSystem.disableBlend();
-        }
-    }
-
-    private static Matrix4f viewOf(CameraPath.Pose camera) {
-        return new Matrix4f().rotateZ(rad(camera.roll())).rotateX(rad(camera.pitch()))
-                .rotateY(rad(camera.yaw() + 180)).translate((float) -camera.x(), (float) -camera.y(), (float) -camera.z());
+    public static boolean active() {
+        return ready;
     }
 
     public static void end() {
         ready = false;
     }
 
-    private static float rad(double degrees) {
-        return (float) Math.toRadians(degrees);
+    public static long openingElapsed() {
+        return opening ? (CLOCK.time() - openingStart) / 1000000L : -1;
+    }
+
+    public static MenuEntrance titleEntrance() {
+        return entrance;
     }
 }

@@ -284,3 +284,4 @@ gradle-app.setting
 /.local
 /run/
 /.idea
+/logs/

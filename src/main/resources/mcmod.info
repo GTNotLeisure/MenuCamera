@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "${modId}",
+    "name": "${modName}",
+    "description": "An animated cave and camera flight for the Minecraft main menu.",
+    "version": "${modVersion}",
+    "mcversion": "${minecraftVersion}",
+    "url": "https://github.com/GTNotLeisure/MenuCamera",
+    "authorList": ["ABKQPO"]
+  }
+]

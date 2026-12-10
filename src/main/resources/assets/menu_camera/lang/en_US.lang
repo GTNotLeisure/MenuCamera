@@ -1,0 +1,3 @@
+menu_camera.config.general=General
+menu_camera.config.general.overridecustommainmenu=Override CustomMainMenu
+menu_camera.config.general.overridecustommainmenu.tooltip=Use the animated Menu Camera main menu when CustomMainMenu is installed. Disable to use the modpack's custom main menu.

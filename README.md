@@ -1,21 +1,17 @@
 # Menu Camera
 
-Menu Camera is a client-side Fabric mod for Minecraft Java 1.20.1 and Java 17. Put the release JAR in the instance's `mods` directory. The test build runs with Fabric Loader 0.20.1 alone.
+Menu Camera adds a four-second cave fly-through to the Minecraft 1.7.10 Forge client. Install the release JAR in the instance's `mods` directory alongside GTNHLib 0.12.9 or later and UniMixins. The server can run without Menu Camera.
 
-The opening camera pulls away from the last Mojang loading frame and flies through the cave. The 50-degree view, four-second spline, page destinations, time-driven sway and 69-frame title follow LabyMod 51.1. The title starts one second into the flight. The world list, server list and options use a half-second camera move. Connecting and returning from a disconnect use three seconds. Minecraft supplies the interactive buttons, lists and loading progress.
+The opening captures the displayed loading screen. At the main menu the camera settles into a slow sway. Opening Options, Singleplayer or Multiplayer moves the camera over half a second. World and server entry use a three-second route. Forge retains control of world-loading text and progress.
 
-The renderer bakes blocks, lava surfaces and colored lighting into a static mesh when the block atlas becomes available. Cave creatures and minecarts use the original geometry and a 7.48-second animation. Animated bones transform static vertex buffers each frame. The menu uses the configured frame limit and the game's vertical sync setting. Title and entity textures load directly from the mod JAR.
+With CustomMainMenu installed, the root menu keeps its own buttons and actions over the moving cave. Open **Mods > Menu Camera > Config** to toggle the background override. It defaults to enabled. Other client mods can register screen and tab destinations through `MenuCameraApi` and supply a `CameraTransition.Motion` for custom interpolation.
 
 ## Build
 
-The test environment uses Gradle 9.8.2 on JDK 25, a Java 17 toolchain, Python 3 and Pillow. Supply the production 51.1 `common.jar` from commit `0a822694`.
+Run the Gradle wrapper with JDK 25. The branch includes the baked terrain, animated entity rig and title textures under `src/main/resources/assets/menu_camera`.
 
 ```powershell
-python -m pip install Pillow
-python tools/import_scene.py .local/upstream/official-51.1/common.jar
 .\gradlew.bat test build
 ```
 
-The import script checks the archive digest and extracts the schematic, animated entity rig, animation and texture. It repacks the 69 title frames into nine sheets. The release JAR is written under `build/libs`. Runtime assets under `src/main/resources/assets/menu_camera` are included in the repository. Reference files, local testing tools, game instances and screenshots are ignored by Git. Asset redistribution terms have yet to be verified separately from the code license.
-
-The comparison video shows LabyMod 4.0.0. The independent renderer uses its own lighting and does not reproduce the full upstream post-processing pipeline. GUI scale and window dimensions affect the apparent size of the title and vanilla controls.
+The release JAR is in `build/libs`. To regenerate the baked meshes from the 1.20.1 checkout, run `python tools/bake_cave.py PATH_TO_CHECKOUT` with Pillow and NumPy installed. Asset redistribution terms require separate verification from the code license.

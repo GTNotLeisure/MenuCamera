@@ -1,63 +1,80 @@
 package dev.menucamera;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.ResourceLocation;
 
-import java.io.IOException;
+import org.lwjgl.opengl.GL11;
 
 public final class AnimatedTitle {
-    private static final int FRAME_WIDTH = 600;
-    private static final int FRAME_HEIGHT = 187;
-    private static final int LAST_FRAME = 68;
-    // The modern logo's 256-pixel parent sets the animated child's width to 100%.
-    private static final float CANVAS_WIDTH = 256 * 1.8f;
-    private static final float CANVAS_HEIGHT = CANVAS_WIDTH * 749 / 2403;
-    private static final float LOGO_BOTTOM = 74;
-    private static final ResourceLocation[] sheets = new ResourceLocation[9];
-    private static final ResourceLocation EDITION = new ResourceLocation("textures/gui/title/edition.png");
 
-    static void prepare(Minecraft mc) throws IOException {
-        for (int i = 0; i < sheets.length; i++) {
-            if (sheets[i] != null) continue;
-            try (var in = AnimatedTitle.class.getResourceAsStream("/assets/menu_camera/textures/title/frames_" + i + ".png")) {
-                if (in == null) throw new IOException("Missing title sheet " + i);
-                var texture = new DynamicTexture(NativeImage.read(in));
-                texture.setFilter(true, false);
-                sheets[i] = mc.getTextureManager().register("menu_camera_title_" + i, texture);
-            }
+    private static final ResourceLocation[] SHEETS = new ResourceLocation[9];
+    private static final ResourceLocation EDITION = new ResourceLocation("menu_camera", "textures/title/edition.png");
+    private static final float WIDTH = 256 * 1.8f, HEIGHT = WIDTH * 749 / 2403;
+    static {
+        for (int i = 0; i < SHEETS.length; i++) {
+            SHEETS[i] = new ResourceLocation("menu_camera", "textures/title/frames_" + i + ".png");
         }
     }
 
-    public static boolean draw(GuiGraphics graphics, int width, long elapsed) {
-        if (sheets[8] == null) return false;
-        int frame = elapsed < 0 ? LAST_FRAME : (int) Math.min(LAST_FRAME, Math.max(0, (elapsed - 1000) / 40));
+    private AnimatedTitle() {}
+
+    static void prepare() {
+        for (ResourceLocation sheet : SHEETS) Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(sheet);
+        Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(EDITION);
+    }
+
+    public static void draw(int screenWidth, long elapsedMillis) {
+        int frame = elapsedMillis < 0 ? 68 : (int) Math.min(68, Math.max(0, (elapsedMillis - 1000) / 40));
         int row = frame % 8;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.setColor(1, 1, 1, 1);
-        graphics.pose().pushPose();
-        graphics.pose().translate((width - CANVAS_WIDTH) / 2, LOGO_BOTTOM - CANVAS_HEIGHT, 0);
-        graphics.pose().scale(CANVAS_WIDTH / FRAME_WIDTH, CANVAS_HEIGHT / FRAME_HEIGHT, 1);
-        graphics.blit(sheets[frame / 8], 0, 0, (row % 2) * FRAME_WIDTH, (row / 2) * FRAME_HEIGHT,
-                FRAME_WIDTH, FRAME_HEIGHT, FRAME_WIDTH * 2, FRAME_HEIGHT * 4);
-        graphics.pose().popPose();
-        float scale = decorationScale(elapsed, 2700);
-        if (scale > 0) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(width / 2f, 74, 0);
-            graphics.pose().scale(scale, scale, 1);
-            graphics.blit(EDITION, -64, -7, 0, 0, 128, 14, 128, 16);
-            graphics.pose().popPose();
-        }
-        return true;
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        texturedRect(
+            SHEETS[frame / 8],
+            (screenWidth - WIDTH) / 2,
+            74 - HEIGHT,
+            WIDTH,
+            HEIGHT,
+            (row % 2) * .5f,
+            (row / 2) * .25f,
+            .5f,
+            .25f);
+        float scale = decorationScale(elapsedMillis, 2700);
+        if (scale > 0) texturedRect(
+            EDITION,
+            screenWidth / 2f - 64 * scale,
+            74 - 7 * scale,
+            128 * scale,
+            14 * scale,
+            0,
+            0,
+            1,
+            14 / 16f);
     }
 
     public static float decorationScale(long elapsed, long delay) {
         if (elapsed < 0) return 1;
         return (float) CameraPath.bezier(Math.max(0, Math.min(1, (elapsed - delay) / 500.0)), .34, 1.36, .51, 1.16);
+    }
+
+    static void texturedRect(ResourceLocation texture, float x, float y, float width, float height, float u, float v,
+        float du, float dv) {
+        Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(texture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        Tessellator mesh = Tessellator.instance;
+        mesh.startDrawingQuads();
+        mesh.addVertexWithUV(x, y + height, 0, u, v + dv);
+        mesh.addVertexWithUV(x + width, y + height, 0, u + du, v + dv);
+        mesh.addVertexWithUV(x + width, y, 0, u + du, v);
+        mesh.addVertexWithUV(x, y, 0, u, v);
+        mesh.draw();
     }
 }

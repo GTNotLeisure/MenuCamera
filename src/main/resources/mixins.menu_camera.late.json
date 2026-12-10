@@ -1,0 +1,8 @@
+﻿{
+  "required": true,
+  "minVersion": "0.8.5-GTNH",
+  "package": "dev.menucamera.mixins.late",
+  "refmap": "mixins.menu_camera.refmap.json",
+  "target": "@env(DEFAULT)",
+  "compatibilityLevel": "JAVA_8"
+}
