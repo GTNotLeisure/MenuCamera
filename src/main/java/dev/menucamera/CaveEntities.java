@@ -4,12 +4,13 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.util.ResourceLocation;
 
-final class CaveEntities {
+public class CaveEntities {
 
     private static final ResourceLocation TEXTURE = CaveScene.texture("entities");
     private static final int CHANNELS = 15; // 3x4 world transform followed by sampled RGB lighting.
@@ -31,7 +32,17 @@ final class CaveEntities {
                     .order(ByteOrder.LITTLE_ENDIAN);
             }
             tracks = new float[(intervals + 1) * groups.length * CHANNELS];
-            for (int i = 0; i < tracks.length; i++) tracks[i] = input.readFloat();
+            byte[] chunk = new byte[8192];
+            FloatBuffer samples = ByteBuffer.wrap(chunk)
+                .order(ByteOrder.BIG_ENDIAN)
+                .asFloatBuffer();
+            for (int offset = 0; offset < tracks.length;) {
+                int count = Math.min(samples.capacity(), tracks.length - offset);
+                input.readFully(chunk, 0, count * Float.BYTES);
+                samples.position(0);
+                samples.get(tracks, offset, count);
+                offset += count;
+            }
         }
     }
 

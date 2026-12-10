@@ -54,7 +54,10 @@ public class ClientHooks {
     }
 
     public static void loadingFinished() {
-        if (initialized && isTitle(Minecraft.getMinecraft().currentScreen)) BootCard.captureFront();
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        if (!initialized || !isTitle(screen)) return;
+        BootCard.captureFront();
+        if (CaveScene.prepare() && screen instanceof CustomTitle custom) custom.menuCamera$prepareText();
     }
 
     public static boolean isTitle(GuiScreen screen) {
@@ -139,12 +142,17 @@ public class ClientHooks {
         }
         if (entrance.alpha() <= 0) return;
         if (entrance.alpha() < 1) TitleFade.capture();
-        boolean interactive = MenuEntrance.acceptsInput(elapsed);
-        float[] mouse = entrance.mouse(x, y, screen.width, screen.height);
+        int mouseX = -1;
+        int mouseY = -1;
+        if (MenuEntrance.acceptsInput(elapsed)) {
+            float[] mouse = entrance.mouse(x, y, screen.width, screen.height);
+            mouseX = (int) mouse[0];
+            mouseY = (int) mouse[1];
+        }
         GL11.glPushMatrix();
         try {
             entrance.apply(screen.width, screen.height);
-            original.draw(interactive ? (int) mouse[0] : -1, interactive ? (int) mouse[1] : -1);
+            original.draw(mouseX, mouseY);
         } finally {
             GL11.glPopMatrix();
         }

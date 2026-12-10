@@ -7,7 +7,7 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GLContext;
 
-public final class BootCard {
+public class BootCard {
 
     private static int texture;
     private static float aspect;
@@ -59,7 +59,7 @@ public final class BootCard {
         }
     }
 
-    static void draw(long elapsed) {
+    static void draw(long elapsed, float fieldOfView) {
         if (texture == 0 || elapsed < 0 || Math.exp(elapsed / 1000.0 - 4) * 10 - .2 >= 1) return;
         CameraPath.Pose start = CameraPath.ENTRANCE;
         GL11.glPushMatrix();
@@ -70,16 +70,18 @@ public final class BootCard {
             GL11.glRotated(-start.roll(), 0, 0, 1);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
             GL11.glColor4f(1, 1, 1, 1);
-            float top = 16 * 10 / (2 * 1.07f), right = top * aspect;
+            float distance = 10;
+            float top = distance * (float) Math.tan(Math.toRadians(fieldOfView) * .5);
+            float right = top * aspect;
             GL11.glBegin(GL11.GL_QUADS);
-            GL11.glTexCoord2f(-7.5f, -7.5f);
-            GL11.glVertex3f(-right, -top, -10);
-            GL11.glTexCoord2f(8.5f, -7.5f);
-            GL11.glVertex3f(right, -top, -10);
-            GL11.glTexCoord2f(8.5f, 8.5f);
-            GL11.glVertex3f(right, top, -10);
-            GL11.glTexCoord2f(-7.5f, 8.5f);
-            GL11.glVertex3f(-right, top, -10);
+            GL11.glTexCoord2f(0, 0);
+            GL11.glVertex3f(-right, -top, -distance);
+            GL11.glTexCoord2f(1, 0);
+            GL11.glVertex3f(right, -top, -distance);
+            GL11.glTexCoord2f(1, 1);
+            GL11.glVertex3f(right, top, -distance);
+            GL11.glTexCoord2f(0, 1);
+            GL11.glVertex3f(-right, top, -distance);
             GL11.glEnd();
         } finally {
             GL11.glPopMatrix();

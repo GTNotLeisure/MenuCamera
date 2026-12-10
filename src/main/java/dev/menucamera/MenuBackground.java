@@ -4,6 +4,7 @@ import java.lang.ref.WeakReference;
 import java.util.Optional;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.util.ResourceLocation;
 
@@ -17,7 +18,8 @@ public class MenuBackground {
     private static final ResourceLocation WAITING = new ResourceLocation("menu_camera", "textures/scene/waiting.png");
     private static final FrameClock CLOCK = new FrameClock();
     private static final CameraPath PATH = new CameraPath();
-    private static final Runnable CARD = () -> BootCard.draw(openingElapsed());
+    private static final float FIELD_OF_VIEW = 50;
+    private static final Runnable CARD = () -> BootCard.draw(openingElapsed(), FIELD_OF_VIEW);
     private static MenuEntrance entrance = MenuEntrance.IDENTITY;
     private static long sceneStart, openingStart;
     private static boolean started, opening, ready;
@@ -49,7 +51,7 @@ public class MenuBackground {
         if (width <= 0 || height <= 0 || mc.displayWidth <= 0 || mc.displayHeight <= 0 || !CaveScene.prepare())
             return false;
         if (!started) {
-            AnimatedTitle.prepare();
+            if (screen instanceof GuiMainMenu) AnimatedTitle.prepare();
             sceneStart = CLOCK.advance(System.nanoTime(), false);
             started = true;
             opening = route == CameraPath.View.TITLE.transition();
@@ -81,7 +83,7 @@ public class MenuBackground {
         }
         ready = CaveScene.draw(
             camera,
-            50,
+            FIELD_OF_VIEW,
             mc.displayWidth,
             mc.displayHeight,
             (now - sceneStart) / 1000000L,

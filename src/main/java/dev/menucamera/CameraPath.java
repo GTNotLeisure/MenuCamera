@@ -8,7 +8,8 @@ import dev.menucamera.api.CameraTransition;
 
 public class CameraPath {
 
-    static final Pose ENTRANCE = View.TRAVEL.pose;
+    // Start just inside the baked tunnel mouth so its walls frame the departing splash.
+    static final Pose ENTRANCE = new Pose(17, 13, 69.7, 0, 0, -90);
     static final long OPENING_MILLIS = 4000;
     private static final Pose TRANSFER = new Pose(20, 12.8, 44, 8, -5, -10);
     private CameraTransition target;
@@ -74,8 +75,8 @@ public class CameraPath {
     public Pose sample(CameraTransition next, long now) {
         Objects.requireNonNull(next, "next");
         if (next != target && !next.equals(target)) {
-            start = target == null ? ENTRANCE : sampleCurrent(now);
             opening = target == null && next == View.TITLE.transition;
+            start = target == null ? (opening ? ENTRANCE : View.TRAVEL.pose) : sampleCurrent(now);
             motionFailed = false;
             fallbackProgress = 0;
             sampledPose = null;
