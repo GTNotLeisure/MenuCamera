@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(AbstractSelectionList.class)
-abstract class ListMixin {
+public class ListMixin {
     @Shadow
     private boolean renderBackground;
     @Shadow

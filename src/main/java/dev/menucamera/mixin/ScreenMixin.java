@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Screen.class)
-abstract class ScreenMixin implements ScreenCameraState {
+public class ScreenMixin implements ScreenCameraState {
     @Unique
     private CameraTransition menuCamera$tab;
 

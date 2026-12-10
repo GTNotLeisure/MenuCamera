@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LiquidBlockRenderer.class)
-abstract class LiquidBlockRendererMixin {
+public class LiquidBlockRendererMixin {
     // Before joining a world, the client's lava tag has no server-provided entries.
     @ModifyExpressionValue(method = "tesselate", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/material/FluidState;is(Lnet/minecraft/tags/TagKey;)Z"))

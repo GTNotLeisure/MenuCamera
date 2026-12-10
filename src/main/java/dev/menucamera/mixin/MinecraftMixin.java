@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 @Mixin(Minecraft.class)
-abstract class MinecraftMixin {
+public class MinecraftMixin {
     @WrapOperation(method = "<init>", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/packs/resources/ReloadableResourceManager;createReload(Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;Ljava/util/concurrent/CompletableFuture;Ljava/util/List;)Lnet/minecraft/server/packs/resources/ReloadInstance;"))
     private ReloadInstance menuCamera$observeInitialReload(ReloadableResourceManager resources, Executor background,

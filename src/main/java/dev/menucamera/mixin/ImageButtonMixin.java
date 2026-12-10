@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.ImageButton;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(ImageButton.class)
-abstract class ImageButtonMixin {
+public class ImageButtonMixin {
     @WrapMethod(method = "renderWidget")
     private void fadeIcon(GuiGraphics graphics, int x, int y, float delta, Operation<Void> original) {
         float alpha = MenuBackground.titleEntrance().alpha();

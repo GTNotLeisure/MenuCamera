@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(TitleScreen.class)
-abstract class TitleScreenMixin {
+public class TitleScreenMixin {
     @WrapMethod(method = "render")
     private void animateEntrance(GuiGraphics graphics, int x, int y, float delta, Operation<Void> original) {
         if (!MenuBackground.active()) {

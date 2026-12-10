@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PanoramaRenderer.class)
-abstract class PanoramaMixin {
+public class PanoramaMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void keepScene(float delta, float alpha, CallbackInfo ci) {
         if (MenuBackground.active()) ci.cancel();

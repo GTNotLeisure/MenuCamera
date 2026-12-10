@@ -5,9 +5,6 @@ import dev.menucamera.CameraPath.Pose;
 
 import java.util.Objects;
 
-/**
- * A destination in cave coordinates and the motion used to reach it.
- */
 public record CameraTransition(Pose destination, long durationMillis, Motion motion) {
     public static final Motion SMOOTH = (from, to, t) -> from.toward(to, CameraPath.ease(t));
 
