@@ -6,7 +6,7 @@ import org.apache.logging.log4j.LogManager;
 
 import dev.menucamera.api.CameraTransition;
 
-public final class CameraPath {
+public class CameraPath {
 
     static final Pose ENTRANCE = View.TRAVEL.pose;
     static final long OPENING_MILLIS = 4000;
@@ -157,15 +157,30 @@ public final class CameraPath {
             .sample(start, target.destination(), (progress - fallbackProgress) / (1 - fallbackProgress));
     }
 
+    private static Pose travel(Pose from, Pose to, double progress) {
+        Pose pose = from.toward(to, ease(progress));
+        if (from.z >= TRANSFER.z || progress <= 0 || progress >= 1) return pose;
+        // Join the exit tunnel axis before the passage narrows at the transfer pose.
+        double slope = (to.x - TRANSFER.x) / (to.z - TRANSFER.z);
+        double offset = from.x - (TRANSFER.x + slope * (from.z - TRANSFER.z));
+        double remaining = Math.max(0, (TRANSFER.z - pose.z) / (TRANSFER.z - from.z));
+        double blend = remaining * remaining * (3 - 2 * remaining);
+        double x = TRANSFER.x + slope * (pose.z - TRANSFER.z) + offset * blend;
+        return new Pose(x, pose.y, pose.z, pose.yaw, pose.pitch, pose.roll);
+    }
+
     public enum View {
 
         TITLE(new Pose(31, 13, 6, 21, -13, 0)),
         OPTIONS(new Pose(23, 13, 15, -10, -13, 0)),
+        MOD_LIST(new Pose(23, 13, 15, -19, -13, 0)),
+        VIDEO(new Pose(23, 13, 15, -1, -13, 0)),
+        CREDITS(new Pose(23, 13, 15, 8, -13, 0)),
         WORLDS(new Pose(23, 13, 15, -38, -13, 0)),
         SERVERS(new Pose(23, 13, 15, -31, -13, 0)),
         DIRECT_CONNECT(new Pose(23, 13, 15, -27, -13, 0)),
         DISCONNECTED(DIRECT_CONNECT.pose, 3000),
-        TRAVEL(new Pose(17, 13, 82, 0, 0, -90), 3000);
+        TRAVEL(new Pose(17, 13, 82, 0, 0, -90), 3000, CameraPath::travel);
 
         final Pose pose;
         private final CameraTransition transition;
@@ -175,8 +190,12 @@ public final class CameraPath {
         }
 
         View(Pose pose, long duration) {
+            this(pose, duration, CameraTransition.SMOOTH);
+        }
+
+        View(Pose pose, long duration, CameraTransition.Motion motion) {
             this.pose = pose;
-            this.transition = new CameraTransition(pose, duration);
+            this.transition = new CameraTransition(pose, duration, motion);
         }
 
         public CameraTransition transition() {
@@ -184,7 +203,7 @@ public final class CameraPath {
         }
     }
 
-    public static final class Pose {
+    public static class Pose {
 
         private final double x, y, z, yaw, pitch, roll;
 

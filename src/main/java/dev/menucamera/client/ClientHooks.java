@@ -30,6 +30,7 @@ import net.minecraft.util.MathHelper;
 
 import org.lwjgl.opengl.GL11;
 
+import cpw.mods.fml.client.GuiModList;
 import cpw.mods.fml.client.config.GuiConfig;
 import dev.menucamera.BootCard;
 import dev.menucamera.CameraPath.View;
@@ -38,7 +39,7 @@ import dev.menucamera.MenuBackground;
 import dev.menucamera.MenuEntrance;
 import dev.menucamera.config.MenuConfig;
 
-public final class ClientHooks {
+public class ClientHooks {
 
     private static boolean initialized;
     private static boolean terrainVisible;
@@ -68,6 +69,8 @@ public final class ClientHooks {
             || screen instanceof GuiCreateWorld
             || screen instanceof GuiCreateFlatWorld
             || screen instanceof GuiFlatPresets) return View.WORLDS;
+        if (screen instanceof GuiModList) return View.MOD_LIST;
+        if (screen instanceof VideoOptionsScreen) return View.VIDEO;
         if (screen instanceof GuiDisconnected) return View.DISCONNECTED;
         if (screen instanceof GuiScreenServerList) return View.DIRECT_CONNECT;
         if (screen instanceof GuiMultiplayer || screen instanceof GuiScreenAddServer) return View.SERVERS;
@@ -89,6 +92,10 @@ public final class ClientHooks {
     }
 
     public static void drawScreen(GuiScreen screen, int x, int y, ScreenDraw original) {
+        drawScreen(screen, x, y, original, null);
+    }
+
+    public static void drawScreen(GuiScreen screen, int x, int y, ScreenDraw original, View builtin) {
         Minecraft mc = Minecraft.getMinecraft();
         boolean receiving = screen instanceof GuiDownloadTerrain;
         if (!initialized || (mc.theWorld != null && !receiving)) {
@@ -101,7 +108,7 @@ public final class ClientHooks {
             && mc.theWorld.getChunkFromBlockCoords(
                 MathHelper.floor_double(mc.thePlayer.posX),
                 MathHelper.floor_double(mc.thePlayer.posZ)).isChunkLoaded;
-        View target = route(screen);
+        View target = builtin == null ? route(screen) : builtin;
         try {
             if (terrainVisible || !MenuBackground.draw(screen, target)) {
                 if (drawnScreen.get() != null) drawnScreen.clear();
@@ -167,7 +174,7 @@ public final class ClientHooks {
     public static boolean drawTravel(int width, int height) {
         if (!canDrawLoading()) return false;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.theWorld != null && mc.currentScreen == null) return false;
+        if (mc.theWorld != null) return false;
         try {
             return MenuBackground.drawTravel(width, height);
         } finally {

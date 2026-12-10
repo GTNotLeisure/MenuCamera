@@ -12,7 +12,7 @@ import org.lwjgl.opengl.GL11;
 import dev.menucamera.api.CameraTransition;
 import dev.menucamera.api.MenuCameraApi;
 
-public final class MenuBackground {
+public class MenuBackground {
 
     private static final ResourceLocation WAITING = new ResourceLocation("menu_camera", "textures/scene/waiting.png");
     private static final FrameClock CLOCK = new FrameClock();
@@ -68,8 +68,16 @@ public final class MenuBackground {
         if (travel) {
             int w = Math.max(width, (int) Math.ceil(height * 16.0 / 9));
             int h = Math.max(height, (int) Math.ceil(width * 9.0 / 16));
-            GL11.glColor4f(1, 1, 1, 1);
-            AnimatedTitle.texturedRect(WAITING, (width - w) / 2f, (height - h) / 2f, w, h, 0, 0, 1, 1);
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+            try {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glColor4f(1, 1, 1, 1);
+                AnimatedTitle.texturedRect(WAITING, (width - w) / 2f, (height - h) / 2f, w, h, 0, 0, 1, 1);
+            } finally {
+                GL11.glPopAttrib();
+            }
         }
         ready = CaveScene.draw(
             camera,

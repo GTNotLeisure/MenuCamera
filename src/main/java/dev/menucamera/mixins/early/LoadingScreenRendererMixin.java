@@ -7,12 +7,21 @@ import net.minecraft.client.gui.ScaledResolution;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import dev.menucamera.client.ClientHooks;
 
 @Mixin(LoadingScreenRenderer.class)
-abstract class LoadingScreenRendererMixin {
+public abstract class LoadingScreenRendererMixin {
+
+    @ModifyArg(
+        method = "<init>",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/shader/Framebuffer;<init>(IIZ)V"),
+        index = 2)
+    private boolean menuCamera$allocateDepth(boolean depth) {
+        return true;
+    }
 
     @Inject(
         method = "setLoadingProgress",

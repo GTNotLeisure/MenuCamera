@@ -16,10 +16,20 @@ public enum Mixins implements IMixins {
             "GuiScreenMixin",
             "GuiMainMenuMixin",
             "GuiSlotMixin",
+            "GuiScrollingListMixin",
             "LoadingScreenRendererMixin")
         .setPhase(Phase.EARLY)),
     CUSTOM_MAIN_MENU(new MixinBuilder().addClientMixins("GuiCustomMixin")
         .addRequiredMod(Mods.CustomMainMenu)
+        .setPhase(Phase.LATE)),
+    ANGELICA(new MixinBuilder().addClientMixins("AngelicaVideoOptionsMixin")
+        .addRequiredMod(Mods.Angelica)
+        .setPhase(Phase.LATE)),
+    ET_FUTURUM(new MixinBuilder().addClientMixins("LoadingScreenBackgroundMixin")
+        .addRequiredMod(Mods.EtFuturum)
+        .setPhase(Phase.LATE)),
+    CREDITS(new MixinBuilder().addClientMixins("CreditsScreenMixin")
+        .addRequiredMod(Mods.Credits)
         .setPhase(Phase.LATE));
 
     private final MixinBuilder builder;

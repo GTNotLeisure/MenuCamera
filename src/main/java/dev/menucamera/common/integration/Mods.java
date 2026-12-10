@@ -10,7 +10,10 @@ import cpw.mods.fml.common.Loader;
 
 public enum Mods implements IMod, ITargetMod {
 
-    CustomMainMenu("custommainmenu");
+    CustomMainMenu("custommainmenu"),
+    Angelica("angelica"),
+    EtFuturum("etfuturum"),
+    Credits("gtnhcredits");
 
     private final String modid;
     private final TargetModBuilder targetBuilder;
