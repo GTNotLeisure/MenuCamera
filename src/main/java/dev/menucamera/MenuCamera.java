@@ -10,7 +10,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
     version = Tags.VERSION,
     acceptedMinecraftVersions = "[1.7.10]",
     acceptableRemoteVersions = "*",
-    dependencies = "required-after:gtnhlib@[0.12.9,)",
+    dependencies = "required-after:gtnhlib@[0.11.54,)",
     guiFactory = "dev.menucamera.config.MenuGuiFactory")
 public final class MenuCamera {
 
