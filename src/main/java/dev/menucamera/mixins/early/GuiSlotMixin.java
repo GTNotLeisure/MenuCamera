@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import dev.menucamera.client.ClientHooks;
 
-@Mixin(GuiSlot.class)
+@Mixin(value = GuiSlot.class, remap = false)
 abstract class GuiSlotMixin {
 
     @Invoker("drawBackground")
