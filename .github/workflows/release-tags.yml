@@ -1,8 +1,8 @@
-name: Release tagged build
+name: Release Forge 1.7.10
 
 on:
   push:
-    tags: [ '*' ]
+    tags: ['*', '!dev-build']
   release:
     types: [published]
   workflow_dispatch:
@@ -26,12 +26,43 @@ on:
         default: notes
 
 permissions:
-  contents: write
-  pull-requests: read
+  contents: read
 
 jobs:
+  check-tag:
+    if: >-
+      !github.event.deleted &&
+      (inputs.tag || github.event.release.tag_name || github.ref_name) != 'dev-build'
+    runs-on: ubuntu-24.04
+    outputs:
+      forge: ${{ steps.tag.outputs.forge }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify Forge release tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        run: |
+          git check-ref-format "refs/tags/$TAG"
+          if git merge-base --is-ancestor "refs/tags/$TAG" HEAD; then
+            echo "forge=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            echo "::notice::Skipping a release outside master."
+          else
+            echo "::error::Select a release tag from master."
+            exit 1
+          fi
+
   release-tags:
-    if: github.event_name == 'workflow_dispatch' || github.ref_name != 'dev-build'
+    needs: check-tag
+    if: needs.check-tag.outputs.forge == 'true'
+    permissions:
+      contents: write
+      pull-requests: read
     uses: GTNotLeisure/.github/.github/workflows/release-mod.yml@main
     with:
       tag: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}

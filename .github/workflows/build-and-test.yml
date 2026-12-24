@@ -1,16 +1,48 @@
 
-name: Build and test
+name: Build and test Forge 1.7.10
 
 on:
-  pull_request:
-    branches: [ master, main, release/** ]
-
   push:
-    branches: [ master, main, release/** ]
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
-    uses: GTNewHorizons/GTNH-Actions-Workflows/.github/workflows/build-and-test.yml@master
-    secrets: inherit
-    with:
-     timeout: 150
+  forge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            17
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Assemble and prepare Java 8 test classes
+        run: bash gradlew --build-cache assemble downgradeMainClasses downgradeTestClasses
+      - name: Run checks and verify test discovery
+        run: |
+          bash gradlew --build-cache check
+          grep -q '<testcase ' build/test-results/test/TEST-*.xml
+      - name: Verify installable JAR
+        run: |
+          version=$(bash gradlew --quiet :properties --property version | sed -n 's/^version: //p')
+          test -n "$version"
+          test -s "build/libs/MenuCamera-forge-1.7.10-$version.jar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MenuCamera-forge-1.7.10
+          path: build/libs/*.jar
+          if-no-files-found: error
+          compression-level: 0
