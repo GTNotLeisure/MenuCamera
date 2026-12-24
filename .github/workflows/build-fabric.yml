@@ -1,0 +1,21 @@
+name: Build and test Fabric 1.20.1
+
+on:
+  push:
+    branches: [fabric-1.20.1]
+  pull_request:
+    branches: [fabric-1.20.1]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fabric:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/build-fabric

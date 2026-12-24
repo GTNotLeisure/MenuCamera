@@ -1,0 +1,26 @@
+name: Build Fabric 1.20.1
+description: Build, test and stage the remapped MenuCamera JAR
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: |
+          17
+          25
+    - uses: gradle/actions/setup-gradle@v5
+    - name: Build and verify the Fabric JAR
+      shell: bash
+      run: |
+        RELEASE_VERSION="${RELEASE_VERSION:-$(git describe --tags --exclude=dev-build --always)}"
+        export RELEASE_VERSION
+        bash gradlew --build-cache -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64 build stageFabricJar
+        grep -q '<testcase ' build/test-results/test/TEST-*.xml
+        test -s "build/ci-artifacts/MenuCamera-fabric-1.20.1-$RELEASE_VERSION.jar"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: MenuCamera-fabric-1.20.1
+        path: build/ci-artifacts/*.jar
+        if-no-files-found: error
+        compression-level: 0
