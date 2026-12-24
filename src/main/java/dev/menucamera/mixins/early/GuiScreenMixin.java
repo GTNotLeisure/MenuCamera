@@ -66,8 +66,10 @@ abstract class GuiScreenMixin implements ScreenCameraState {
     private void menuCamera$adjust(Args args) {
         GuiScreen screen = (GuiScreen) (Object) this;
         if (!ClientHooks.transformingInput(screen)) return;
+        int mouseX = args.get(0);
+        int mouseY = args.get(1);
         float[] p = MenuBackground.titleEntrance()
-            .mouse(args.get(0), args.get(1), screen.width, screen.height);
+            .mouse(mouseX, mouseY, screen.width, screen.height);
         args.set(0, (int) p[0]);
         args.set(1, (int) p[1]);
     }
