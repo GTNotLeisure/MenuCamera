@@ -106,7 +106,7 @@ def write_terrain():
         groups[name] = quads
     if not covered.all():
         raise ValueError(f'{sum(~covered)} quads have no material')
-    # Keep only the used sprites in a compact atlas. Fluids use one square tile from the atlas animation.
+    # Keep fluid UVs local for the live block atlas and export a square fallback for each sprite.
     static = []
     batches = []
     for name, quads in groups.items():
@@ -114,7 +114,7 @@ def write_terrain():
         meta = Path(str(texture) + '.mcmeta')
         im = Image.open(texture).convert('RGBA')
         if meta.exists() and im.height > im.width:
-            anim = json.loads(meta.read_text())['animation']
+            anim = json.loads(meta.read_text(encoding='utf-8'))['animation']
             first = anim.get('frames', [0])[0]
             index = first if isinstance(first, int) else first['index']
             top = index * im.width

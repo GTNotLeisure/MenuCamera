@@ -1,3 +1,7 @@
 menu_camera.config.general=常规
+menu_camera.config.general.scenepath=场景路径
+menu_camera.config.general.scenepath.tooltip=填写 normal_cave.schem、gtnh_cave.schem，或 .schem 文件的绝对路径或相对游戏目录的路径。
+menu_camera.config.general.activemachines=显示机器运行状态
+menu_camera.config.general.activemachines.tooltip=按原理图显示运行中的机器和加热线圈。关闭后统一显示为停机状态。
 menu_camera.config.general.overridecustommainmenu=覆盖 CustomMainMenu 主菜单
 menu_camera.config.general.overridecustommainmenu.tooltip=安装 CustomMainMenu 时使用 Menu Camera 的动画主菜单。关闭后将使用整合包的自定义主菜单。

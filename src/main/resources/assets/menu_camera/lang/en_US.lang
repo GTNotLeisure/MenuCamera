@@ -1,3 +1,7 @@
 menu_camera.config.general=General
+menu_camera.config.general.scenepath=Scene path
+menu_camera.config.general.scenepath.tooltip=Use normal_cave.schem, gtnh_cave.schem or an absolute or game-relative path to a .schem file.
+menu_camera.config.general.activemachines=Show running machines
+menu_camera.config.general.activemachines.tooltip=Show active machines and hot coils as saved in the schematic. Disable to display them idle.
 menu_camera.config.general.overridecustommainmenu=Override CustomMainMenu
 menu_camera.config.general.overridecustommainmenu.tooltip=Use the animated Menu Camera main menu when CustomMainMenu is installed. Disable to use the modpack's custom main menu.

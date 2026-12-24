@@ -10,16 +10,22 @@ import java.util.zip.GZIPInputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.util.ResourceLocation;
 
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.opengl.GL11;
 
-public final class CaveScene {
+import dev.menucamera.config.MenuConfig;
+
+public class CaveScene {
 
     private static CaveMesh terrain;
     private static CaveEntities actors;
     private static boolean failed;
+    private static String loadedPath;
+    private static boolean activeMachines;
+    private static boolean showActors;
 
     private CaveScene() {}
 
@@ -39,17 +45,43 @@ public final class CaveScene {
     }
 
     public static boolean prepare() {
-        if (!isReady() && !failed) {
-            try {
+        if (failed) return false;
+        if (MenuConfig.scenePath.equals(loadedPath) && activeMachines == MenuConfig.activeMachines) return isReady();
+        try {
+            if (actors == null) {
                 actors = new CaveEntities();
-                terrain = CaveMesh.load();
-            } catch (IOException | RuntimeException e) {
-                failed = true;
+                if (Minecraft.getMinecraft()
+                    .getResourceManager() instanceof IReloadableResourceManager resources) {
+                    resources.registerReloadListener(manager -> loadedPath = null);
+                }
+            }
+            loadedPath = MenuConfig.scenePath;
+            activeMachines = MenuConfig.activeMachines;
+            var next = loadScene(loadedPath.trim());
+            if (terrain != null) terrain.close();
+            terrain = next;
+        } catch (IOException | RuntimeException e) {
+            failed = true;
+            LogManager.getLogger("Menu Camera")
+                .error("Could not load cave geometry", e);
+        }
+        return isReady();
+    }
+
+    private static CaveMesh loadScene(String path) throws IOException {
+        if (!path.isEmpty() && !path.equals("normal_cave.schem")) {
+            try {
+                var scene = SceneSchematic.load(path, activeMachines);
+                var mesh = CaveMesh.load(scene);
+                showActors = scene.usesCave();
+                return mesh;
+            } catch (IOException | RuntimeException | LinkageError failure) {
                 LogManager.getLogger("Menu Camera")
-                    .error("Could not load cave geometry", e);
+                    .warn("Using the original cave after failing to load " + path, failure);
             }
         }
-        return terrain != null;
+        showActors = true;
+        return CaveMesh.load(null);
     }
 
     /**
@@ -107,7 +139,7 @@ public final class CaveScene {
             TextureManager textures = Minecraft.getMinecraft()
                 .getTextureManager();
             terrain.draw(textures);
-            actors.draw(textures, elapsed);
+            if (showActors) actors.draw(textures, elapsed);
             if (worldOverlay != null) worldOverlay.run();
             return true;
         } finally {

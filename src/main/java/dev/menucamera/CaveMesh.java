@@ -11,8 +11,11 @@ import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.texture.TextureUtil;
 import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.BufferUtils;
@@ -21,8 +24,11 @@ import org.lwjgl.opengl.GL11;
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.IVertexArrayObject;
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.VAOManager;
 import com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat;
+import com.gtnewhorizons.angelica.utils.AnimationsRenderUtils;
 
-final class CaveMesh {
+import dev.menucamera.common.integration.Mods;
+
+public class CaveMesh {
 
     private final Batch[] batches;
 
@@ -30,15 +36,20 @@ final class CaveMesh {
         this.batches = batches;
     }
 
-    static CaveMesh load() throws IOException {
+    static CaveMesh load(SceneSchematic scene) throws IOException {
+        if (scene != null && !scene.usesCave()) {
+            return new CaveMesh(new Batch[] { Batch.blocks(scene) });
+        }
         try (DataInputStream input = CaveScene.open("terrain")) {
             if (input.readInt() != 2) throw new IOException("Unsupported cave mesh version");
-            Batch[] batches = new Batch[input.readInt()];
+            int count = input.readInt();
+            Batch[] batches = new Batch[scene == null ? count : count + 1];
             CaveMesh mesh = new CaveMesh(batches);
             try {
-                for (int i = 0; i < batches.length; i++) batches[i] = new Batch(input);
+                for (int i = 0; i < count; i++) batches[i] = Batch.terrain(input, scene);
+                if (scene != null) batches[count] = Batch.blocks(scene);
                 return mesh;
-            } catch (IOException | RuntimeException failure) {
+            } catch (IOException | RuntimeException | LinkageError failure) {
                 mesh.close();
                 throw failure;
             }
@@ -48,6 +59,7 @@ final class CaveMesh {
     void draw(TextureManager textures) {
         for (Batch batch : batches) {
             textures.bindTexture(batch.texture);
+            if (batch.markSprites != null) batch.markSprites.run();
             batch.geometry.render();
         }
     }
@@ -56,31 +68,84 @@ final class CaveMesh {
         for (Batch batch : batches) if (batch != null) batch.geometry.delete();
     }
 
-    private static final class Batch {
+    private record Batch(ResourceLocation texture, IVertexArrayObject geometry, Runnable markSprites) {
 
-        final ResourceLocation texture;
-        final IVertexArrayObject geometry;
+        private static Batch blocks(SceneSchematic scene) throws IOException {
+            if (Mods.Angelica.isModLoaded()) {
+                try {
+                    return AnimatedBlocks.capture(scene);
+                } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
+                    // Older Angelica versions do not provide sprite capture.
+                }
+            }
+            return new Batch(TextureMap.locationBlocksTexture, scene.bake(), null);
+        }
 
-        Batch(DataInputStream input) throws IOException {
-            texture = CaveScene.texture(input.readUTF());
+        private static Batch terrain(DataInputStream input, SceneSchematic scene) throws IOException {
+            String name = input.readUTF();
+            ResourceLocation texture = CaveScene.texture(name);
             int vertexCount = input.readInt();
             byte[] packed = new byte[vertexCount * 24];
             input.readFully(packed);
-            TextureManager textures = Minecraft.getMinecraft()
-                .getTextureManager();
-            if (!textures.loadTexture(texture, new BlockTexture(texture))) {
-                throw new IOException("Missing cave texture " + texture);
-            }
             ByteBuffer buffer = BufferUtils.createByteBuffer(packed.length);
             buffer.put(packed);
             buffer.flip();
-            geometry = VAOManager
+            if (scene != null) scene.lightTerrain(buffer);
+
+            IIcon sprite = switch (name) {
+                case "lava_still" -> Blocks.lava.getIcon(1, 0);
+                case "lava_flow" -> Blocks.lava.getIcon(2, 0);
+                default -> null;
+            };
+            Runnable markSprites = null;
+            if (sprite != null) {
+                texture = TextureMap.locationBlocksTexture;
+                mapToAtlas(buffer, sprite);
+                if (Mods.Angelica.isModLoaded()) markSprites = AnimatedBlocks.track(sprite);
+            } else {
+                TextureManager textures = Minecraft.getMinecraft()
+                    .getTextureManager();
+                if (!(textures.getTexture(texture) instanceof BlockTexture)
+                    && !textures.loadTexture(texture, new BlockTexture(texture))) {
+                    throw new IOException("Missing cave texture " + texture);
+                }
+            }
+            var geometry = VAOManager
                 .allocateMutableVAO(DefaultVertexFormat.POSITION_TEXTURE_COLOR, GL11.GL_TRIANGLES, buffer, vertexCount);
+            return new Batch(texture, geometry, markSprites);
+        }
+
+        // The mesh stores sprite-local UVs. Rebuild them once per atlas stitch, preserving flow direction.
+        private static void mapToAtlas(ByteBuffer vertices, IIcon sprite) {
+            int stride = DefaultVertexFormat.POSITION_TEXTURE_COLOR.getVertexSize();
+            for (int uv = 3 * Float.BYTES; uv < vertices.limit(); uv += stride) {
+                vertices.putFloat(uv, sprite.getInterpolatedU(vertices.getFloat(uv) * 16));
+                vertices.putFloat(uv + Float.BYTES, sprite.getInterpolatedV(vertices.getFloat(uv + Float.BYTES) * 16));
+            }
+        }
+    }
+
+    // Keep the optional API out of the default scene's class loading path.
+    private static class AnimatedBlocks {
+
+        private static Runnable track(IIcon sprite) {
+            try {
+                AnimationsRenderUtils.markBlockTextureForUpdate(sprite);
+                return () -> AnimationsRenderUtils.markBlockTextureForUpdate(sprite);
+            } catch (NoClassDefFoundError | NoSuchMethodError ignored) {
+                return null;
+            }
+        }
+
+        private static Batch capture(SceneSchematic scene) throws IOException {
+            try (var sprites = AnimationsRenderUtils.captureSprites()) {
+                return new Batch(TextureMap.locationBlocksTexture, scene.bake(), sprites::markUsed);
+            }
         }
     }
 
     /** Match the reference block atlas minification while keeping all 16x16 tiles independent. */
-    private static final class BlockTexture extends AbstractTexture {
+    private static class BlockTexture extends AbstractTexture {
 
         private final ResourceLocation resource;
 
